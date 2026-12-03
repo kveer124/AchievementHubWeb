@@ -56,18 +56,30 @@ class LibraryController {
 
     @GetMapping("/{id}")
     GameDetail detail(@PathVariable UUID id) throws IOException {
-        var game = libraries.current().find(id);
-        var fetched = game.art().fetchedAt();
-        if (game.appId() != null && (fetched == null || fetched.isBefore(java.time.Instant.now().minus(java.time.Duration.ofDays(1))))) {
-            try {
-                var metadata = catalog.metadata(game.appId(), game.art().capsule());
-                if (metadata.fetchedAt() != null) game = libraries.current().metadata(id, metadata);
-            } catch (ResponseStatusException unavailable) {
-                // Cached or fallback artwork keeps the local library usable offline.
-            }
+        var library = libraries.current();
+        try {
+            refreshArtwork(library, library.find(id));
+        } catch (ResponseStatusException unavailable) {
+            // Keep the saved artwork when Steam is unavailable.
         }
         sync.one(id, false);
-        return new GameDetail(libraries.current().find(id));
+        return new GameDetail(library.find(id));
+    }
+
+    @GetMapping("/{id}/artwork")
+    GameMetadata artwork(@PathVariable UUID id) throws IOException {
+        var library = libraries.current();
+        return refreshArtwork(library, library.find(id));
+    }
+
+    private GameMetadata refreshArtwork(Library library, Library.Game game) throws IOException {
+        var art = game.art();
+        if (game.appId() == null || (art.fetchedAt() != null &&
+                art.fetchedAt().isAfter(java.time.Instant.now().minus(java.time.Duration.ofDays(1))))) {
+            return art;
+        }
+        var metadata = catalog.metadata(game.appId(), art.capsule());
+        return metadata.fetchedAt() == null ? art : library.metadata(game.id(), metadata).art();
     }
 
     @DeleteMapping("/{id}")

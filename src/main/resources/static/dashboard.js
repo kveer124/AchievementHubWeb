@@ -7,6 +7,9 @@ let linked = false;
 let visitorMode = false;
 let busy = false;
 let libraryGames = [];
+let refreshingArtwork = false;
+let retryArtworkAfter = 0;
+const artworkAttempts = new Map();
 
 function el(tag, text, cls) {
   const node = document.createElement(tag);
@@ -42,7 +45,11 @@ async function api(path, method = "GET", body) {
   } catch { throw Error("Cannot reach AchievementHub. Check the local server and retry."); }
   if (response.status === 204) return;
   const result = await response.json().catch(() => null);
-  if (!response.ok) throw Error(result?.detail || "Request failed (" + response.status + "). Please retry.");
+  if (!response.ok) {
+    const error = Error(result?.detail || "Request failed (" + response.status + "). Please retry.");
+    error.status = response.status;
+    throw error;
+  }
   return result;
 }
 function percent(game) {
@@ -66,10 +73,13 @@ const date = timestamp => new Date(timestamp).toLocaleString();
 function card(game) {
   const link = el("a", null, "card");
   link.href = "#game/" + game.id;
+  link.id = "card-" + game.id;
   const body = el("div", null, "pad");
   body.append(el("span", game.manual ? manualPlatform(game) : "Steam", "eyebrow"), el("h3", game.title), progress(game));
   if (game.syncError) body.append(el("p", game.syncError, "error"));
-  link.append(image(game.metadata.artwork), body);
+  const cover = image(game.metadata.artwork);
+  cover.loading = "lazy";
+  link.append(cover, body);
   return link;
 }
 function renderLibrary() {
@@ -91,6 +101,38 @@ function renderLibrary() {
   $("cards").append(empty);
 }
 $("library-query").addEventListener("input", renderLibrary);
+
+async function refreshLibraryArtwork() {
+  if (refreshingArtwork || Date.now() < retryArtworkAfter) return;
+  refreshingArtwork = true;
+  try {
+    while (!$("dashboard").hidden && !document.hidden) {
+      const now = Date.now();
+      const game = libraryGames.find(item => !item.manual &&
+        (!item.metadata.fetchedAt || Date.parse(item.metadata.fetchedAt) < now - 86400000) &&
+        (artworkAttempts.get(item.id) || 0) < now - 600000);
+      if (!game) break;
+      artworkAttempts.set(game.id, now);
+      try {
+        const metadata = await api("/games/" + game.id + "/artwork");
+        const current = libraryGames.find(item => item.id === game.id);
+        if (current && metadata.fetchedAt) {
+          current.metadata = metadata;
+          const cover = $("card-" + game.id)?.querySelector("img");
+          if (cover) cover.replaceWith(image(metadata.artwork));
+        }
+      } catch (err) {
+        if (err.status !== 404) {
+          retryArtworkAfter = Date.now() + 60000;
+          break;
+        }
+      }
+      await new Promise(resolve => setTimeout(resolve, 350));
+    }
+  } finally {
+    refreshingArtwork = false;
+  }
+}
 
 async function load(quiet = false) {
   const version = ++viewVersion;
@@ -124,6 +166,7 @@ async function load(quiet = false) {
       libraryGames = data;
       $("library-search").hidden = false;
       renderLibrary();
+      void refreshLibraryArtwork();
     }
   } catch (err) {
     if (version !== viewVersion) return;
@@ -425,3 +468,7 @@ setInterval(() => {
   if (!document.hidden && !busy && !$("dialog").open && !["INPUT","SELECT","BUTTON","A"].includes(document.activeElement.tagName)) load(true);
 }, 60000);
 load();
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) void refreshLibraryArtwork();
+});

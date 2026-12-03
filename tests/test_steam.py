@@ -333,6 +333,18 @@ class Features(unittest.TestCase):
         self.assertEqual(self.call('/account')[1]['steamId'], steam_id)
         self.assertIsNone(self.call('/account', method='DELETE')[1]['steamId'])
 
+    def test_background_artwork_does_not_sync_achievements(self):
+        self.link_account()
+        self.call('/games/import-profile', [{'appId': 987, 'title': 'Imported game'}])
+        imported = self.call('/games')[1][0]
+        self.assertIsNone(imported['metadata']['fetchedAt'])
+        path = '/games/' + imported['id'] + '/artwork'
+        self.assertEqual(self.call(path)[1]['artwork'][0], 'https://example.com/header')
+        self.assertEqual(self.call(path)[0], 200)
+        self.assertEqual(self.steam.calls['/api/appdetails'], 1)
+        self.assertEqual(self.steam.calls['/ISteamUserStats/GetPlayerAchievements/v1/'], 0)
+        self.assertEqual(self.call('/games')[1][0]['metadata']['artwork'][0], 'https://example.com/header')
+
     def test_artwork(self):
         hit = self.call('/search?q=test')[1][0]
         preview = self.call('/search/' + hit['choice'])[1]
