@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: achievementhub
+    runtime: docker
+    plan: free
+    healthCheckPath: /
+    envVars:
+      - key: STEAM_API_KEY
+        sync: false

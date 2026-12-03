@@ -1,0 +1,37 @@
+:root {
+  color-scheme: dark;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #f1f0fc;
+  background: #10101b;
+  --accent: #c5b3ff;
+  --muted: #b6b4ca;
+  --line: #3a3855;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.wrap { width: min(100% - 2rem, 70rem); margin-inline: auto; }
+header { border-bottom: 1px solid var(--line); padding-block: 1rem; }
+header span { color: var(--accent); }
+.intro { padding: clamp(1.5rem, 6vw, 4rem); margin: 2rem 0; border-radius: 1.25rem; background: linear-gradient(125deg, #2e214c, #1b203c); }
+h1 { font-size: clamp(2.2rem, 6vw, 4.5rem); letter-spacing: -.06em; line-height: 1; margin: 0; }
+p { color: var(--muted); }
+.stats { color: var(--accent); font-weight: 700; }
+#game-form { max-width: 35rem; }
+.form-row, .game-header { display: flex; gap: .65rem; align-items: center; }
+.game-header { justify-content: space-between; align-items: start; }
+label { display: block; font-weight: 600; }
+input, button { font: inherit; border-radius: .6rem; min-height: 2.75rem; }
+input:not([type=checkbox]) { width: 100%; min-width: 0; padding: .5rem .75rem; border: 1px solid var(--line); background: #131321; }
+button { background: var(--accent); color: #181228; border: 1px solid transparent; padding: .4rem .85rem; font-weight: 700; cursor: pointer; }
+.form-row button { flex-shrink: 0; }
+button.remove { background: transparent; color: var(--muted); border-color: var(--line); font-size: .8rem; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#library { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; padding-bottom: 3rem; }
+.game { padding: 1.25rem; border: 1px solid var(--line); border-radius: 1rem; background: #1b1b2c; min-width: 0; }
+h2 { margin: 0; overflow-wrap: anywhere; }
+progress { width: 100%; margin-top: .8rem; accent-color: var(--accent); }
+.progress-label { margin-top: .25rem; }
+ul { list-style: none; padding: 0; }
+li label { display: flex; align-items: center; gap: .65rem; overflow-wrap: anywhere; }
+input[type=checkbox] { accent-color: var(--accent); flex: none; width: 1.15rem; }
+.game form button { margin-top: .6rem; }

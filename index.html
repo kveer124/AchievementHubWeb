@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AchievementHub</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="wrap"><strong>Achievement<span>Hub</span></strong></div>
+  </header>
+  <main class="wrap">
+    <section class="intro" aria-labelledby="page-title">
+      <h1 id="page-title">Game library</h1>
+      <p>Track your games and check off achievements as you earn them.</p>
+      <div class="stats" id="summary"></div>
+    </section>
+    <form id="game-form">
+      <label for="game-name">Game title</label>
+      <div class="form-row">
+        <input id="game-name" name="title" required maxlength="100" placeholder="e.g. Stardew Valley">
+        <button>Add game</button>
+      </div>
+    </form>
+    <p id="status" role="status"></p>
+    <div id="library"></div>
+  </main>
+  <template id="game-template">
+    <article class="game">
+      <div class="game-header">
+        <h2></h2>
+        <button class="remove" type="button">Remove game</button>
+      </div>
+      <progress max="100"></progress>
+      <p class="progress-label"></p>
+      <ul></ul>
+      <form>
+        <label>Achievement name
+          <input name="title" required maxlength="150" placeholder="e.g. A Complete Collection">
+        </label>
+        <button>Add achievement</button>
+      </form>
+    </article>
+  </template>
+</body>
+</html>

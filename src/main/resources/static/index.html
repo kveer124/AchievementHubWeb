@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101715"><title>AchievementHub · Library</title><link rel="stylesheet" href="/dashboard.css"><script src="/dashboard.js" defer></script></head>
+<body>
+<header><div class="shell nav"><a class="brand" href="#library"><i aria-hidden="true">A</i>Achievement<span>Hub</span></a><button id="account">Link Steam account</button></div></header>
+<main class="shell">
+<section id="dashboard">
+<div class="hero"><div><h1>Game library</h1><p id="totals">Loading library…</p></div><div class="radar" aria-hidden="true"></div></div>
+<form id="search" class="search"><label class="sr" for="query">Steam game name</label><input type="search" id="query" maxlength="150" required placeholder="Search Steam by game name"><button class="primary">Search Steam</button></form>
+<div class="bar"><h2>Your collection</h2><div class="tools"><label>Sort <select id="sort"><option value="insertion">Date added</option><option value="highest">Highest completion</option><option value="lowest">Lowest completion</option></select></label><button id="importProfile">Import Steam profile games</button><button id="manual">Add manual game</button></div></div>
+<div id="library-search" class="library-search" hidden>
+<label class="sr" for="library-query">Search your library</label>
+<input type="search" id="library-query" placeholder="Search your library" autocomplete="off" aria-controls="cards">
+<p id="library-match-count" role="status"></p>
+</div>
+<div id="cards" class="grid"></div>
+</section>
+<section id="detail" hidden></section>
+<footer><span id="syncTime">Loading sync status…</span><button id="refresh">Sync with Steam</button></footer>
+<p id="notice" role="status" aria-live="polite"></p>
+</main>
+<dialog id="dialog" aria-labelledby="dialogTitle"><div class="bar"><h2 id="dialogTitle"></h2><button id="close" aria-label="Close dialog">×</button></div><div id="body"></div><p id="feedback" role="status"></p></dialog>
+</body></html>
