@@ -134,6 +134,30 @@ async function refreshLibraryArtwork() {
   }
 }
 
+const browserLibraryKey = "achievementhub.visitor-library.v1";
+let browserLibraryReady;
+async function prepareLibrary() {
+  if (!browserLibraryReady) {
+    browserLibraryReady = (async () => {
+      const account = await api("/account");
+      if (account.restoreBrowserLibrary) {
+        let saved;
+        try { saved = JSON.parse(localStorage.getItem(browserLibraryKey) ?? "[]"); }
+        catch { saved = []; }
+        await api("/browser-library", "PUT", saved);
+      }
+      return account;
+    })().finally(() => { browserLibraryReady = null; });
+  }
+  return browserLibraryReady;
+}
+async function saveBrowserLibrary() {
+  const games = await api("/browser-library");
+  try { localStorage.setItem(browserLibraryKey, JSON.stringify(games)); }
+  catch { return "Browser storage is unavailable or full. These games are saved for this session only."; }
+  return "";
+}
+
 async function load(quiet = false) {
   const version = ++viewVersion;
   const gameId = location.hash.match(/^#game\/([a-zA-Z0-9-]+)$/)?.[1];
@@ -144,7 +168,8 @@ async function load(quiet = false) {
     (gameId ? $("detail") : $("cards")).replaceChildren(el("p", "Loading…"));
   }
   try {
-    const [account, data] = await Promise.all([api("/account"), api(gameId ? "/games/" + gameId : "/games?sort=" + $("sort").value)]);
+    const account = await prepareLibrary();
+    const data = await api(gameId ? "/games/" + gameId : "/games?sort=" + $("sort").value);
     if (version !== viewVersion) return;
     linked = !!account.steamId;
     visitorMode = account.visitorMode;
@@ -212,10 +237,12 @@ async function mutate(operation, success) {
   message(target, "Saving…");
   $("refresh").disabled = true;
   try {
+    const account = await prepareLibrary();
     const result = await operation();
+    const storageWarning = account.visitorMode ? await saveBrowserLibrary() : "";
     if (inDialog) $("dialog").close();
     await load();
-    message("notice", [result?.message || success, result?.importWarning].filter(Boolean).join(" "), !!result?.importWarning);
+    message("notice", [result?.message || success, result?.importWarning, storageWarning].filter(Boolean).join(" "), !!(result?.importWarning || storageWarning));
   } catch (err) { message($("dialog").open ? "feedback" : "notice", err.message, true); }
   finally { busy = false; $("refresh").disabled = !linked; }
 }
@@ -346,7 +373,7 @@ $("importProfile").onclick = () => {
 };
 $("account").onclick = () => {
   modal(linked ? "Manage Steam account" : visitorMode ? "Enter Steam ID" : "Link Steam account");
-  if (visitorMode) $("body").append(el("p", "This loads public Steam progress. Changes stay in this browser session."));
+  if (visitorMode) $("body").append(el("p", "This loads public Steam progress. Games you add are saved in this browser."));
   $("body").append(entryForm("Steam profile URL, vanity name, or SteamID64", linked ? "Switch account" : "Link account",
     profile => mutate(() => api("/account","PUT",{profile}), "Steam account linked."), 250));
   if (linked) $("body").append(button("Unlink account", () => {

@@ -54,6 +54,7 @@ class Library {
     private final Path dataFile;
     private final JsonMapper json = JsonMapper.builder().build();
     private State state;
+    private boolean browserRestored;
 
     @org.springframework.beans.factory.annotation.Autowired
     Library(@Value("${achievementhub.data-file}") String dataFile,
@@ -99,6 +100,39 @@ class Library {
         return List.copyOf(games);
     }
 
+    synchronized boolean needsBrowserRestore() {
+        return !browserRestored;
+    }
+
+    synchronized List<BrowserLibrary.SavedGame> browserGames() {
+        if (!browserRestored) throw SteamClient.problem(409, "The browser library needs to be restored. Reload the page.");
+        return state.games().stream().filter(game -> !state.imported().contains(game.id()))
+                .map(game -> new BrowserLibrary.SavedGame(game.id(), game.appId(), game.title(), game.settings(),
+                        game.appId() != null || game.progress() == null ? null : game.progress().stream()
+                                .map(row -> new BrowserLibrary.Checkmark(row.name(), row.unlocked())).toList()))
+                .toList();
+    }
+
+    synchronized void restoreBrowserGames(List<BrowserLibrary.SavedGame> entries) throws IOException {
+        if (browserRestored) return;
+        var games = new ArrayList<>(state.games());
+        var ids = new HashSet<UUID>();
+        var appIds = new HashSet<Integer>();
+        for (var game : games) {
+            ids.add(game.id());
+            if (game.appId() != null) appIds.add(game.appId());
+        }
+        for (var entry : entries) {
+            if (!ids.add(entry.id()) || (entry.appId() != null && !appIds.add(entry.appId()))) continue;
+            var progress = entry.checklist() == null || entry.appId() != null ? null : entry.checklist().stream()
+                    .map(row -> new Achievement(row.name(), row.unlocked(), null, null)).toList();
+            games.add(new Game(entry.id(), entry.appId(), entry.title(), progress, null, null, null, null,
+                    entry.appId() == null ? entry.settings() : null));
+        }
+        save(new State(List.copyOf(games), state.steamId(), state.lastSync(), state.imported()));
+        browserRestored = true;
+    }
+
     synchronized State snapshot() { return state; }
 
     synchronized void link(String steamId) throws IOException {
@@ -114,19 +148,28 @@ class Library {
     }
 
     synchronized int importSteamGames(String account, List<SteamAchievements.SteamGame> candidates) throws IOException {
+        return importSteamGames(account, candidates, false);
+    }
+
+    synchronized int importSteamGames(String account, List<SteamAchievements.SteamGame> candidates,
+                                     boolean keepInBrowser) throws IOException {
         if (!account.equals(state.steamId())) throw SteamClient.problem(409, "Your linked Steam account changed. Retry the import.");
         Set<Integer> existing = new HashSet<>();
         state.games().forEach(game -> existing.add(game.appId()));
         List<Game> games = new ArrayList<>(state.games());
         Set<UUID> imported = new HashSet<>(state.imported());
         for (var candidate : candidates) {
-            if (!existing.add(candidate.appId())) continue;
+            if (!existing.add(candidate.appId())) {
+                if (keepInBrowser) games.stream().filter(game -> Integer.valueOf(candidate.appId()).equals(game.appId()))
+                        .findFirst().ifPresent(game -> imported.remove(game.id()));
+                continue;
+            }
             UUID id = UUID.randomUUID();
             games.add(new Game(id, candidate.appId(), candidate.title(), null, null));
-            imported.add(id);
+            if (!keepInBrowser) imported.add(id);
         }
         int added = games.size() - state.games().size();
-        if (added > 0) save(new State(List.copyOf(games), account, state.lastSync(), imported));
+        if (added > 0 || !imported.equals(state.imported())) save(new State(List.copyOf(games), account, state.lastSync(), imported));
         return added;
     }
 

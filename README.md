@@ -48,7 +48,7 @@ From this folder, launch the packaged server with visitor mode:
 java -jar target/achievementhub-web-0.1.0.jar --achievementhub.visitor-mode=true
 ```
 
-Choose **Enter Steam ID** and enter a publicly visible profile. A Steam ID selects the profile to look up. Each browser session has separate manual games, achievement edits and sync state, even when two visitors enter the same Steam ID. Visitor mode uses memory and clears session data after 60 minutes of inactivity or when the server restarts. It leaves the personal library on disk for the normal local mode. The server still uses its own configured Steam Web API key.
+Choose **Enter Steam ID** and enter a publicly visible profile. A Steam ID selects the profile to look up. Each browser session has separate manual games, achievement edits and sync state, even when two visitors enter the same Steam ID. The browser saves games visitors add and their manual achievement edits. They return in the same browser after an idle timeout or restart. Visitors can re-enter their Steam ID to reload Steam progress. Clearing browser site data removes the saved games. It leaves the personal library on disk for the normal local mode. The server still uses its own configured Steam Web API key.
 
 ## Try the API
 
@@ -146,5 +146,4 @@ when Render prompts for `STEAM_API_KEY`, then deploy. Render lists your
 public HTTPS URL on the service page.
 
 The Docker image builds from the Java sources. The Render profile enables
-visitor mode and binds to Render's assigned port. Visitor libraries are
-temporary and reset whenever the service restarts.
+visitor mode and binds to Render's assigned port. Visitor sessions reset when the service restarts. Games added by visitors and manual edits are restored from browser storage.

@@ -149,6 +149,40 @@ class Features(unittest.TestCase):
         status, value = self.call('/account', {'profile': account}, 'PUT')
         self.assertEqual(status, 200, value)
 
+    def test_browser_library_restore(self):
+        self.stop()
+        self.start(visitor=True)
+        browser = build_opener(HTTPCookieProcessor(CookieJar()))
+        def call(path, body=None, method=None):
+            return self.call(path, body, method, browser.open)
+
+        self.assertTrue(call('/account')[1]['restoreBrowserLibrary'])
+        self.assertEqual(call('/browser-library', [], 'PUT')[0], 204)
+        settings = {'epic': True, 'completed': 3, 'total': 8}
+        manual = call('/games', {'title': 'Epic game', 'settings': settings})[1]
+        checklist = [{'name': 'First win', 'unlocked': True}]
+        path = '/games/' + manual['id']
+        call(path + '/achievements', checklist, 'PUT')
+        hits = call('/search?q=test')[1]
+        steam_pick = call('/games', {'choice': hits[0]['choice']})[1]
+        self.steam.owned = [{'appid': 77, 'name': 'Automatically imported'}]
+        self.assertEqual(call('/account', {'profile': '76561198000000001'}, 'PUT')[0], 200)
+        call('/games/import-profile', [{'appId': 88, 'title': 'Profile pick'}])
+        saved = call('/browser-library')[1]
+        self.assertEqual([game['title'] for game in saved], ['Epic game', steam_pick['title'], 'Profile pick'])
+        self.assertEqual(saved[0]['checklist'], checklist)
+
+        self.stop()
+        self.start(visitor=True)
+        self.assertEqual(call('/browser-library')[0], 409)
+        self.assertEqual(call('/browser-library', saved, 'PUT')[0], 204)
+        self.assertEqual(call('/browser-library', saved, 'PUT')[0], 204)
+        self.assertEqual(call('/games/' + manual['id'])[1]['settings'], settings)
+        self.assertEqual(call('/browser-library')[1], saved)
+        self.assertIsNone(call('/account')[1]['steamId'])
+        self.assertEqual(call(path, method='DELETE')[0], 204)
+        self.assertEqual(len(call('/browser-library')[1]), 2)
+
     def test_visitor_sessions(self):
         self.call('/games', {'title': 'Personal local game'})
         self.stop()

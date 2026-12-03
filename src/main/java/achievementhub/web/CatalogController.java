@@ -35,7 +35,7 @@ class CatalogController {
         if (games.isEmpty() || games.size() > 5000 || games.stream().anyMatch(game -> game == null ||
                 game.appId() <= 0 || game.title() == null || game.title().isBlank() || game.title().length() > 300))
             throw SteamClient.problem(400, "The saved page did not contain a valid Steam game list.");
-        return new ProfileImport(libraries.current().importSteamGames(account, games));
+        return new ProfileImport(libraries.current().importSteamGames(account, games, libraries.enabled()));
     }
 
     record Addition(String title, UUID choice, Library.ManualSettings settings) {}

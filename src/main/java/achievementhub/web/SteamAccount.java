@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/account")
 class SteamAccount {
     record Link(String profile) {}
-    record Account(String steamId, Instant lastSync, String importWarning, boolean visitorMode) {}
+    record Account(String steamId, Instant lastSync, String importWarning, boolean visitorMode, boolean restoreBrowserLibrary) {}
     private final VisitorLibraries libraries;
     private final SteamClient steam;
     private final ProgressSync sync;
@@ -23,8 +23,10 @@ class SteamAccount {
 
     @GetMapping
     Account account() {
-        var state = libraries.current().snapshot();
-        return new Account(state.steamId(), state.lastSync(), null, libraries.enabled());
+        var library = libraries.current();
+        var state = library.snapshot();
+        return new Account(state.steamId(), state.lastSync(), null, libraries.enabled(),
+                libraries.enabled() && library.needsBrowserRestore());
     }
 
     @PutMapping
@@ -40,7 +42,7 @@ class SteamAccount {
                 .map(ProgressSync.Update::message).distinct()
                 .collect(java.util.stream.Collectors.joining(" "));
         Account linked = account();
-        return new Account(linked.steamId(), linked.lastSync(), warning.isEmpty() ? null : warning, libraries.enabled());
+        return new Account(linked.steamId(), linked.lastSync(), warning.isEmpty() ? null : warning, libraries.enabled(), linked.restoreBrowserLibrary());
     }
 
     @DeleteMapping
