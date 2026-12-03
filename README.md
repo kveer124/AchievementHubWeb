@@ -1,13 +1,29 @@
 # AchievementHub Web
 
-Open the dashboard to search for Steam games, compare editions, track unlocks or keep a manual game journal. The library, account and progress are saved on this computer.
+AchievementHub is a web dashboard for tracking game completion. It syncs publicly visible Steam achievements and lets you track Epic Games Store titles and other games manually.
+
+![AchievementHub game library dashboard](docs/dashboard.png)
+
+## What you can do
+
+- Enter a Steam profile ID to import visible owned and recently played games and sync their achievements.
+- Search your library, sort by completion, and open a game to see unlock dates and global achievement rates when Steam provides them. Artwork refreshes in the background.
+- Add manual games with an achievement checklist or completed and total counts. Tag Epic Games Store titles in the game settings.
+- Import titles from a saved copy of your Steam profile’s **All Games** page.
+
+## How saving works
+
+**Hosted on Render.** Games you add and manual achievement edits are saved in the same browser and restored after the server restarts. Enter your Steam ID again to reload public Steam progress. Clearing site data removes the browser save.
+
+**Running locally.** The server stores your personal library, linked Steam ID, and synced progress in `data/library.json`.
+
+**Built with** Java 21, Spring Boot, vanilla JavaScript, Maven, and Docker.
 
 ## Run on your Mac
 
 Use JDK 21 through 27. The packaged server runs directly with Java. To build from source, use Maven 3.6.3 or later. From the repository root:
 
 ```sh
-cd ~/achievementhubweb
 mvn package
 java -jar target/achievementhub-web-0.1.0.jar
 ```
@@ -77,6 +93,7 @@ curl -H 'Content-Type: application/json' -d '{}' "$base/sync"
 | `POST /api/games` | Send `{"choice":"…"}` to confirm a Steam app, or `{"title":"Game night"}` for a manual entry. |
 | `GET /api/games?sort=insertion` | List views include artwork, completion, last successful sync and any sync error. Sort also accepts `highest` and `lowest`. Unknown completion comes last, and ties retain insertion order. |
 | `GET /api/games/{id}` | Detail, personal achievements and artwork. Refreshes stale Steam data when linked. |
+| `GET /api/games/{id}/artwork` | Refresh stale artwork without syncing achievements. |
 | `GET /api/games/{id}/catalog` | Achievement definitions with descriptions, icons and available global percentages. Requires a key for Steam games but works without linking a player. |
 | `PUT /api/games/{id}/achievements` | Save a manual game's complete achievement list, e.g. `[{"name":"First win","unlocked":true}]`. |
 | `DELETE /api/games/{id}` | Remove the game from this web library. |
@@ -88,13 +105,13 @@ Here `{id}` is the UUID returned by the library. Search tokens expire when evict
 
 ## Architecture
 
-Spring Boot serves the dashboard HTML, CSS and JavaScript from its static resources. The browser uses same-origin requests to the existing API. Shareable hash routes open individual game pages and support browser Back. The server owns persistence, sorting and Steam refreshes. The dashboard periodically rereads the current view while visible and idle. This adds no frontend build step or runtime dependency.
+Spring Boot serves the dashboard HTML, CSS and JavaScript from its static resources. The browser uses same-origin requests to the existing API. Shareable hash routes open individual game pages and support browser Back. The server handles sorting and Steam refreshes. Persistence depends on the mode described above. The dashboard periodically rereads the current view while visible and idle. This adds no frontend build step or runtime dependency.
 
 - **Game search and metadata.** `SteamCatalog` uses Steam’s public Store search and app-details endpoints. This allows name lookup and edition previews before a player links an account. Store endpoints are separate from Valve’s documented achievement Web API and their response format can change. Cards and detail views receive the same ordered artwork list. Use the header, capsule, Steam game icon when available, and finally the bundled placeholder. A saved manual title gets the placeholder.
 - **Linking and sync.** `SteamAccount` parses profile URLs locally, resolves vanity names, and verifies the resulting ID through player summaries. `SteamAchievements` joins the game schema, global percentages and player unlocks using Steam’s achievement API name. An unknown unlock date stays empty. A successful empty schema produces an empty list and 0% completion. An unavailable player result keeps the previous successful snapshot. Steam’s owned-games response helps distinguish hidden game details from an app missing from the player’s visible library. [Steam user API](https://partner.steamgames.com/doc/webapi/ISteamUser) · [Achievement API](https://partner.steamgames.com/doc/webapi/ISteamUserStats) · [Player service](https://partner.steamgames.com/doc/webapi/IPlayerService)
-- **Refresh policy.** `ProgressSync` checks Steam games on startup and every 15 minutes while the server runs. Linking a player, adding a Steam game and opening its details also check progress. Automatic checks skip a game attempted within 15 minutes. An explicit sync bypasses that interval. Requests serialize per sync service, and results are applied only if the game still exists and its account still matches. A Steam rate limit starts a cooldown.
+- **Refresh policy.** `ProgressSync` checks Steam games on startup and every 15 minutes in local mode. Linking a player, adding a Steam game and opening its details also check progress. Automatic checks skip a game attempted within 15 minutes. An explicit sync bypasses that interval. Requests serialize per sync service, and results are applied only if the game still exists and its account still matches. A Steam rate limit starts a cooldown.
 - **Cache and storage.** `SteamClient` uses Java’s HTTP client, timeouts and a bounded memory cache. Search results last 10 minutes, store details and schemas 24 hours, global rates 6 hours, and owned games 10 minutes. `Library` persists games, metadata, account and progress in `data/library.json` using an atomic file replacement. The first launch imports `../AchievementHub-Terminal/games.txt` if the web data file is absent. It preserves row order and the first entry per App ID, skips malformed rows, and only reads the original file. The JSON file is ignored by Git. The browser prototype continues to keep its own data in browser storage.
-- **Dependencies.** Stage 2 adds no Maven dependencies. The existing Spring Boot MVC stack supplies routing, scheduling and Jackson. The tests use Python 3’s standard library.
+- **Dependencies.** Spring Boot MVC supplies routing, scheduling and Jackson. The tests use Python 3’s standard library.
 
 ## Project layout
 
